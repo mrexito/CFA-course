@@ -1,12 +1,8 @@
 import { SessionProvider, useSession } from 'next-auth/react';
-import { createClient } from '@supabase/supabase-js';
 import '../styles/globals.css';
 
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL_USER,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY_USER
-);
+// IMPROVEMENT FDC: Existierender Supabase-Client aus Datei "supabaseClient.js" importieren
+import { supabaseAuth } from '../lib/supabaseClient';
 
 function MyApp({ Component, pageProps }) {
   return (
@@ -22,7 +18,7 @@ export default MyApp;
 async function storeUserInSupabase(user) {
   if (!user) return;
 
-  const { data, error } = await supabase
+  const { data, error } = await supabaseAuth
     .from('users')
     .upsert([
       {

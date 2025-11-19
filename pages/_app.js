@@ -1,20 +1,26 @@
 import { SessionProvider, useSession } from 'next-auth/react';
 import '../styles/globals.css';
-
-// IMPROVEMENT FDC: Existierender Supabase-Client aus Datei "supabaseClient.js" importieren
+// Line changed by FDC - DIFA HS25: Existierender Supabase-Client aus Datei "supabaseClient.js" importieren
 import { supabaseAuth } from '../lib/supabaseClient';
 
-function MyApp({ Component, pageProps }) {
+// new Component added by FDC - DIFA HS25
+import AuthSync from '../components/AuthSync'
+
+// modified by FDC to use Auth User Store
+function MyApp({ Component, pageProps: { session, ...pageProps } }) {
   return (
-    <SessionProvider session={pageProps.session}>
-      <Component {...pageProps} />
+    <SessionProvider session={session}>
+      <AuthSync>
+        <Component {...pageProps} />
+      </AuthSync>
     </SessionProvider>
-  );
+  )
 }
 
 export default MyApp;
 
 // Store user in Supabase when they log in
+// ZUSATZ FDC: Diese Funktion wird nie gebraucht, Tabelle User existiert auf dem Public schema gar nicht
 async function storeUserInSupabase(user) {
   if (!user) return;
 

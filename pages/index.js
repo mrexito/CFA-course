@@ -6,6 +6,9 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { CheckCircle, BarChart2, BookOpen, Users, Clock3, ShieldCheck } from 'lucide-react'
 
+// FDC: gebraucht während Implementierungsphase 
+// import DebugAuthState from '../components/DebugAuthState'
+
 function slugify(name) {
   return name.toLowerCase().replace(/\s+/g, '-');
 }
@@ -37,6 +40,9 @@ export default function Home({ modules }) {
 
   return (
     <Layout>
+       {/* FDC: TEMPORÄRER DEBUG-BLOCK */}
+       {/* <DebugAuthState /> */}
+
       {/* HERO SECTION */}
       <section className="relative flex flex-col items-center justify-center text-center py-24  min-h-[560px] overflow-hidden">
         {/* Decorative SVG/Background Animation (optional) */}

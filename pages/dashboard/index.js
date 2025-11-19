@@ -4,7 +4,12 @@ import { useSession, signIn } from 'next-auth/react';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import Layout from '../../components/Layout';
-import { supabaseModules, supabaseAuth } from '../../lib/supabaseClient';
+
+// FDC: take auth info out of new store
+// import { supabaseModules, supabaseAuth } from '../../lib/supabaseClient';
+import { supabaseModules } from '../../lib/supabaseClient';
+import { useAuthStore } from '../../stores/useAuthStore';
+
 import { Line } from 'react-chartjs-2';
 import ModuleProgressSection from '../../components/dashboard/ModuleProgress';
 import StudyStreakMilestoneSection from '../../components/dashboard/StudyStreakMilestone';
@@ -27,75 +32,73 @@ export default function DashboardPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const [testHistory, setTestHistory] = useState([]);
-  const [userName, setUserName] = useState(null);
+  
+  // FDC: take auth info out of new store
+  //const [userName, setUserName] = useState(null);
+  const profile = useAuthStore((s) => s.profile);
+
+  const displayName =
+    profile?.full_name ||
+    session?.user?.name ||
+    session?.user?.email ||
+    'User';
+
   const [loading, setLoading] = useState(true);
 
   const [averageScore, setAverageScore] = useState(0);
   const [bestScore, setBestScore] = useState(0);
   const [lastTest, setLastTest] = useState(null);
 
-  useEffect(() => {
-    if (!session) {
+// FDC: changed to use infos from auth Store
+useEffect(() => {
+  if (!session) {
+    setLoading(false);
+    return;
+  }
+
+  async function fetchData() {
+    // Fetch test sessions für aktuellen User
+    const { data: testSessions, error: testError } = await supabaseModules
+      .from('test_sessions')
+      .select('id, score, start_time, time_spent, question_count, modules(module_name)')
+      .eq('user_id', session.user.id)
+      .order('start_time', { ascending: false });
+
+    if (testError) {
+      setTestHistory([]);
       setLoading(false);
       return;
     }
-    async function fetchData() {
-      // Fetch user data
-      const { data: user, error: userError } = await supabaseAuth
-        .from('profiles')
-        .select('id, full_name')
-        .eq('email', session.user.email)
-        .single();
 
-      if (!user || userError) {
-        setUserName('User');
-        setTestHistory([]);
-        setLoading(false);
-        return;
-      }
-      setUserName(user.full_name || 'User');
+    // Fetch correct answers for each test session
+    const testHistoryWithAnswers = await Promise.all(
+      (testSessions || []).map(async (test) => {
+        const { data: correctAnswers } = await supabaseModules
+          .from('test_answers')
+          .select('id')
+          .eq('test_session_id', test.id)
+          .eq('is_correct', true);
 
-      // Fetch test sessions
-      const { data: testSessions, error: testError } = await supabaseModules
-        .from('test_sessions')
-        .select('id, score, start_time, time_spent, question_count, modules(module_name)')
-        .eq('user_id', user.id)
-        .order('start_time', { ascending: false });
+        const formattedTime = test.time_spent
+          ? `${Math.floor(test.time_spent / 60)} min ${test.time_spent % 60} sec`
+          : 'N/A';
 
-      if (testError) {
-        setTestHistory([]);
-        setLoading(false);
-        return;
-      }
+        return {
+          id: test.id,
+          module_name: test.modules?.module_name || 'Unknown Module',
+          score: test.score,
+          correct_answers: `${correctAnswers ? correctAnswers.length : 0} out of ${test.question_count || '?'}`,
+          time_spent: formattedTime,
+          start_time: test.start_time,
+        };
+      })
+    );
+    setTestHistory(testHistoryWithAnswers);
+    setLoading(false);
+  }
 
-      // Fetch correct answers for each test session
-      const testHistoryWithAnswers = await Promise.all(
-        (testSessions || []).map(async (test) => {
-          const { data: correctAnswers } = await supabaseModules
-            .from('test_answers')
-            .select('id')
-            .eq('test_session_id', test.id)
-            .eq('is_correct', true);
-
-          const formattedTime = test.time_spent
-            ? `${Math.floor(test.time_spent / 60)} min ${test.time_spent % 60} sec`
-            : 'N/A';
-
-          return {
-            id: test.id,
-            module_name: test.modules?.module_name || 'Unknown Module',
-            score: test.score,
-            correct_answers: `${correctAnswers ? correctAnswers.length : 0} out of ${test.question_count || '?'}`,
-            time_spent: formattedTime,
-            start_time: test.start_time,
-          };
-        })
-      );
-      setTestHistory(testHistoryWithAnswers);
-      setLoading(false);
-    }
-    fetchData();
-  }, [session]);
+  fetchData();
+}, [session]);
 
   useEffect(() => {
     if (testHistory.length > 0) {
@@ -221,7 +224,7 @@ export default function DashboardPage() {
       <div className="bg-white p-6 rounded-lg shadow-lg mb-6">
         <h2 className="text-3xl font-bold text-gray-800 mb-4">Dashboard</h2>
         <p className="mb-6 text-gray-700">
-          Welcome, {userName}! Here’s your CFA study progress.
+          Welcome, {displayName}! Here’s your CFA study progress.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
